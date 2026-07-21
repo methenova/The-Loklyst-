@@ -42,15 +42,6 @@ export function VendorBankDetails() {
   const [searchParams] = useSearchParams()
   const email = searchParams.get("email")
 
-  useEffect(() => {
-    if (email) {
-      supabase.from('vendor_users').select('vendor_id').eq('email', email).single()
-        .then(({ data }) => {
-          if (data) setVendorId(data.vendor_id)
-        })
-    }
-  }, [email])
-
   const form = useForm<z.infer<typeof bankDetailsSchema>>({
     resolver: zodResolver(bankDetailsSchema),
     defaultValues: {
@@ -63,6 +54,48 @@ export function VendorBankDetails() {
       upiId: "",
     },
   })
+
+  useEffect(() => {
+    async function loadData() {
+      if (!email) return;
+      const { data: user } = await supabase.from('vendor_users').select('vendor_id').eq('email', email).single();
+      if (!user) return;
+      setVendorId(user.vendor_id);
+      
+      const { data: bank } = await supabase.from('vendor_bank_accounts')
+        .select('*')
+        .eq('vendor_id', user.vendor_id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+        
+      if (bank) {
+        form.reset({
+          accountHolderName: bank.account_holder_name || "",
+          bankName: bank.bank_name || "",
+          accountNumber: bank.account_number || "",
+          confirmAccountNumber: bank.account_number || "",
+          ifscCode: bank.ifsc_code || "",
+          branchName: "Main Branch", // Mocked for simplicity since not in DB currently
+          upiId: "", // Not saved currently
+        });
+      }
+      
+      // Also check if document exists
+      const { data: docs } = await supabase.from('vendor_documents')
+        .select('*')
+        .eq('vendor_id', user.vendor_id)
+        .eq('document_type', 'cancelled_cheque')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+        
+      if (docs) {
+        setChequeUploaded(true);
+      }
+    }
+    loadData();
+  }, [email, form]);
 
   // Simulated auto-fill for Branch Name based on IFSC
   const onIfscChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,7 +123,7 @@ export function VendorBankDetails() {
       return
     }
 
-    if (!chequeFile) {
+    if (!chequeFile && !chequeUploaded) {
       setError("Please upload a cancelled cheque or passbook image.")
       return
     }

@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react"
 import {
   ShoppingBag,
   Box,
@@ -55,6 +56,26 @@ const notifications = [
 ]
 
 export function VendorDashboard() {
+  const [vendorName, setVendorName] = useState("Vendor");
+
+  useEffect(() => {
+    try {
+      const vendorData = sessionStorage.getItem('vendor');
+      if (vendorData) {
+        const parsed = JSON.parse(vendorData);
+        if (parsed.user_name) {
+          setVendorName(parsed.user_name);
+        } else if (parsed.owner_name) {
+          setVendorName(parsed.owner_name);
+        } else if (parsed.business_name) {
+          setVendorName(parsed.business_name);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
   return (
     <div className="flex-1 bg-[#f8fafc] -m-4 sm:-m-6 p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-3.5rem)]">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -63,7 +84,7 @@ export function VendorDashboard() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              Welcome Rahul Patel 👋
+              Welcome {vendorName} 👋
             </h1>
             <p className="text-gray-500 text-sm mt-1">Here's what's happening with your business today.</p>
           </div>

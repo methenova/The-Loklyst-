@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -60,6 +60,34 @@ export function VendorBusinessInfo() {
       website: "",
     },
   })
+
+  useEffect(() => {
+    async function loadExistingData() {
+      if (!email) return;
+      const { data: user } = await supabase.from('vendor_users').select('vendor_id').eq('email', email).single();
+      if (!user) return;
+      
+      const { data: biz } = await supabase.from('vendor_businesses')
+        .select('*')
+        .eq('vendor_id', user.vendor_id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+        
+      if (biz) {
+        form.reset({
+          businessName: biz.business_name || "",
+          businessDescription: biz.business_description || "",
+          gstNumber: biz.gst_number || "",
+          panNumber: "", 
+          businessEmail: biz.business_email || "",
+          businessContactNumber: biz.business_phone || "",
+          website: biz.website_url || "",
+        });
+      }
+    }
+    loadExistingData();
+  }, [email, form]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!email) {

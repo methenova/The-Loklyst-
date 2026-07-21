@@ -15,6 +15,10 @@ import { VendorBusinessAddress } from "../modules/vendor/pages/VendorBusinessAdd
 import { VendorReviewSubmit } from "../modules/vendor/pages/VendorReviewSubmit"
 import { VendorVerificationPending } from "../modules/vendor/pages/VendorVerificationPending"
 
+import { ServiceSignIn } from "../modules/services/pages/ServiceSignIn"
+
+import { serviceRoutes } from "../modules/services/service.routes"
+
 export const router = createBrowserRouter([
   {
     path: "/login",
@@ -23,6 +27,10 @@ export const router = createBrowserRouter([
   {
     path: "/admin/login",
     element: <AdminSignIn />,
+  },
+  {
+    path: "/service/login",
+    element: <ServiceSignIn />,
   },
   {
     path: "/vendor/login",
@@ -74,6 +82,10 @@ export const router = createBrowserRouter([
       {
         path: "vendor",
         children: vendorRoutes,
+      },
+      {
+        path: "service",
+        children: serviceRoutes,
       },
     ],
   },

@@ -53,6 +53,7 @@ export function VendorReviewApplication() {
   }, [id])
 
   const allVerified = Object.values(verification).every(Boolean)
+  const hasRejectedDocs = request?.documents?.some((doc: any) => doc.status === 'rejected')
 
   const toggleVerification = async (key: keyof typeof verification) => {
     const newVerification = { ...verification, [key]: !verification[key] }
@@ -111,6 +112,33 @@ export function VendorReviewApplication() {
     } catch (error) {
       console.error(error)
       alert("Failed to reject vendor")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleResubmission = async () => {
+    if (!id || !request || (!rejectReason && !hasRejectedDocs)) return
+    setIsSubmitting(true)
+    try {
+      const updateData: any = { status: 'action_required' }
+      if (rejectReason) {
+        updateData.rejection_reason = rejectReason
+      }
+      
+      const { error: updateError } = await supabase.from('vendor_requests').update(updateData).eq('application_id', id)
+      if (updateError) throw updateError
+      
+      const { data: userData } = await supabase.from('vendors').select('id').eq('email', request.owner_email).single()
+      if (userData?.id) {
+        await supabase.from('vendors').update({ status: 'action_required' }).eq('id', userData.id)
+      }
+      
+      setRequest({ ...request, status: 'action_required', rejection_reason: rejectReason || request.rejection_reason })
+      alert("Resubmission requested successfully.")
+    } catch (error) {
+      console.error(error)
+      alert("Failed to request resubmission")
     } finally {
       setIsSubmitting(false)
     }
@@ -307,16 +335,29 @@ export function VendorReviewApplication() {
                 {request.documents && Array.isArray(request.documents) && request.documents.length > 0 ? request.documents.map((doc: any, idx: number) => {
                   const docName = doc.name || (doc.document_type ? doc.document_type.replace('_', ' ').toUpperCase() : 'Document');
                   const docPath = doc.file_path || doc.url || '';
+                  const docStatus = doc.status || 'pending';
                   
                   return (
-                  <div key={idx} className="flex flex-col p-3 border rounded-lg bg-slate-50 gap-2">
+                  <div key={idx} className={`flex flex-col p-3 border rounded-lg gap-2 ${docStatus === 'verified' ? 'bg-green-50 border-green-200' : docStatus === 'rejected' ? 'bg-red-50 border-red-200' : 'bg-slate-50'}`}>
                     <div className="flex flex-col">
-                      <div className="mb-2">
-                        <p className="text-sm font-medium">{docName}</p>
-                        {docPath && <p className="text-xs text-slate-500 truncate w-48">{docPath.split('/').pop()}</p>}
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <p className="text-sm font-medium">{docName}</p>
+                          {docPath && <p className="text-xs text-slate-500 truncate w-48">{docPath.split('/').pop()}</p>}
+                        </div>
+                        {docStatus === 'verified' && <Badge variant="outline" className="bg-green-100 text-green-700 border-green-200">Verified</Badge>}
+                        {docStatus === 'rejected' && <Badge variant="outline" className="bg-red-100 text-red-700 border-red-200">Rejected</Badge>}
+                        {docStatus === 'pending' && <Badge variant="outline" className="bg-amber-100 text-amber-700 border-amber-200">Pending</Badge>}
                       </div>
+                      
+                      {docStatus === 'rejected' && doc.rejection_reason && (
+                        <div className="text-xs text-red-600 bg-red-100/50 p-2 rounded mb-2">
+                          <strong>Reason:</strong> {doc.rejection_reason}
+                        </div>
+                      )}
+                      
                       <div className="flex space-x-2 mt-2 pt-2 border-t border-slate-100">
-                        <Button variant="outline" size="sm" className="h-8 text-xs w-full text-[#00638a] hover:text-[#005273] border-[#00638a]/20 hover:bg-[#00638a]/5"
+                        <Button variant="outline" size="sm" className="flex-1 h-8 text-xs text-[#00638a] hover:text-[#005273] border-[#00638a]/20 hover:bg-[#00638a]/5"
                           onClick={async () => {
                             if (!docPath) {
                               alert("No file path available for this document");
@@ -345,6 +386,43 @@ export function VendorReviewApplication() {
                         >
                           <ZoomIn className="h-3.5 w-3.5 mr-1.5" />
                           View
+                        </Button>
+                        
+                        <Button variant="outline" size="sm" className="flex-1 h-8 text-xs text-green-600 hover:text-green-700 border-green-200 hover:bg-green-50"
+                          onClick={async () => {
+                            const newDocs = [...request.documents];
+                            newDocs[idx] = { ...newDocs[idx], status: 'verified', rejection_reason: null };
+                            
+                            try {
+                              await supabase.from('vendor_requests').update({ documents: newDocs }).eq('application_id', id);
+                              setRequest({ ...request, documents: newDocs });
+                            } catch (err) {
+                              console.error("Failed to update doc status", err);
+                            }
+                          }}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                          Approve
+                        </Button>
+                        
+                        <Button variant="outline" size="sm" className="flex-1 h-8 text-xs text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                          onClick={async () => {
+                            const reason = prompt("Enter rejection reason for this document:");
+                            if (!reason) return;
+                            
+                            const newDocs = [...request.documents];
+                            newDocs[idx] = { ...newDocs[idx], status: 'rejected', rejection_reason: reason };
+                            
+                            try {
+                              await supabase.from('vendor_requests').update({ documents: newDocs }).eq('application_id', id);
+                              setRequest({ ...request, documents: newDocs });
+                            } catch (err) {
+                              console.error("Failed to update doc status", err);
+                            }
+                          }}
+                        >
+                          <XCircle className="h-3.5 w-3.5 mr-1.5" />
+                          Reject
                         </Button>
                       </div>
                     </div>
@@ -461,6 +539,14 @@ export function VendorReviewApplication() {
                       <p className="text-xs text-green-600">All checklist items have been verified.</p>
                     </div>
                   </div>
+                ) : hasRejectedDocs ? (
+                  <div className="bg-red-50 p-3 rounded-lg flex items-start space-x-2 mb-4">
+                    <AlertCircle className="h-5 w-5 text-red-600 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-red-800">Cannot Approve</p>
+                      <p className="text-xs text-red-600">Please request resubmission for rejected documents.</p>
+                    </div>
+                  </div>
                 ) : (
                   <div className="bg-amber-50 p-3 rounded-lg flex items-start space-x-2 mb-4">
                     <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
@@ -474,7 +560,7 @@ export function VendorReviewApplication() {
                 <div className="space-y-2">
                   <Button 
                     className="w-full bg-green-600 hover:bg-green-700" 
-                    disabled={!allVerified || isSubmitting || request.status === 'approved'}
+                    disabled={!allVerified || isSubmitting || request.status === 'approved' || hasRejectedDocs}
                     onClick={handleApprove}
                   >
                     <CheckCircle2 className="h-4 w-4 mr-2" />
@@ -484,9 +570,10 @@ export function VendorReviewApplication() {
                   <Button 
                     variant="outline" 
                     className="w-full text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
-                    disabled={!rejectReason || isSubmitting}
+                    disabled={(!rejectReason && !hasRejectedDocs) || isSubmitting || request.status === 'action_required'}
+                    onClick={handleResubmission}
                   >
-                    Request Resubmission
+                    {request.status === 'action_required' ? 'Resubmission Requested' : 'Request Resubmission'}
                   </Button>
                   
                   <Button 

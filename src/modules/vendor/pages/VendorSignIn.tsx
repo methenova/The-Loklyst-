@@ -70,15 +70,16 @@ export function VendorSignIn() {
         return
       }
 
-      if (vendor.status !== 'active') {
-        setError("Your account is not active. Please contact support.")
-        return
-      }
-
       // Login successful — persist vendor info in sessionStorage
-      sessionStorage.setItem('vendor', JSON.stringify(vendor))
+      const vendorToSave = { ...vendor, user_name: vendorUser.name, user_email: vendorUser.email };
+      sessionStorage.setItem('vendor', JSON.stringify(vendorToSave))
       console.log("Vendor signed in:", vendor)
-      window.location.href = "/vendor"
+      
+      if (vendor.status === 'active' || vendor.status === 'approved') {
+        window.location.href = "/vendor"
+      } else {
+        window.location.href = `/vendor/verification-pending?email=${encodeURIComponent(vendorUser.email)}`
+      }
 
     } catch (err) {
       console.error(err)

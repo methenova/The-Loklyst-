@@ -23,13 +23,32 @@ export function VendorUploadDocuments() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (email) {
-      supabase.from('vendor_users').select('vendor_id').eq('email', email).single()
-        .then(({ data }) => {
-          if (data) setVendorId(data.vendor_id)
-        })
+    async function loadData() {
+      if (!email) return;
+      const { data: user } = await supabase.from('vendor_users').select('vendor_id').eq('email', email).single();
+      if (!user) return;
+      setVendorId(user.vendor_id);
+      
+      const { data: docs } = await supabase.from('vendor_documents').select('document_type').eq('vendor_id', user.vendor_id);
+      
+      if (docs && docs.length > 0) {
+        const docStatus: Record<DocumentType, boolean> = {
+          gst: false,
+          pan: false,
+          aadhaar: false,
+        };
+        
+        docs.forEach(doc => {
+          if (doc.document_type === 'gst' || doc.document_type === 'pan' || doc.document_type === 'aadhaar') {
+            docStatus[doc.document_type as DocumentType] = true;
+          }
+        });
+        
+        setUploadedDocs(docStatus);
+      }
     }
-  }, [email])
+    loadData();
+  }, [email]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: DocumentType) => {
     const file = e.target.files?.[0]

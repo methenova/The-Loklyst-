@@ -41,15 +41,6 @@ export function VendorBusinessAddress() {
   const [searchParams] = useSearchParams()
   const email = searchParams.get("email")
 
-  useEffect(() => {
-    if (email) {
-      supabase.from('vendor_users').select('vendor_id').eq('email', email).single()
-        .then(({ data }) => {
-          if (data) setVendorId(data.vendor_id)
-        })
-    }
-  }, [email])
-
   const form = useForm<z.infer<typeof addressSchema>>({
     resolver: zodResolver(addressSchema),
     defaultValues: {
@@ -65,6 +56,41 @@ export function VendorBusinessAddress() {
       sameAsGst: false,
     },
   })
+
+  useEffect(() => {
+    async function loadData() {
+      if (!email) return;
+      const { data: user } = await supabase.from('vendor_users').select('vendor_id').eq('email', email).single();
+      if (!user) return;
+      setVendorId(user.vendor_id);
+      
+      const { data: address } = await supabase.from('vendor_addresses')
+        .select('*')
+        .eq('vendor_id', user.vendor_id)
+        .eq('address_type', 'business')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+        
+      if (address) {
+        // Simple address parsing (since it's a combined string in DB)
+        // In a real app we'd split properly, but here we just put the whole address in line1 for simplicity
+        form.reset({
+          addressLine1: address.address || "",
+          addressLine2: "",
+          country: address.country || "India",
+          state: address.state || "",
+          city: address.city || "",
+          pincode: address.pincode || "",
+          landmark: "",
+          latitude: address.latitude ? address.latitude.toString() : "",
+          longitude: address.longitude ? address.longitude.toString() : "",
+          sameAsGst: false,
+        });
+      }
+    }
+    loadData();
+  }, [email, form]);
 
   // Watch the checkbox to simulate auto-filling from GST
   const watchSameAsGst = form.watch("sameAsGst")

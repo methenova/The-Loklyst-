@@ -125,7 +125,21 @@ export function VendorReviewSubmit() {
         documents: rawData.docs || []
       };
 
-      const { error } = await supabase.from('vendor_requests').insert(requestPayload);
+      const { data: existingReq } = await supabase.from('vendor_requests').select('id').eq('owner_email', rawData.user?.email || '').single();
+
+      let error;
+      if (existingReq) {
+        // Update existing request for resubmission
+        const { error: updateError } = await supabase.from('vendor_requests').update({
+          ...requestPayload,
+          rejection_reason: null
+        }).eq('id', existingReq.id);
+        error = updateError;
+      } else {
+        // Insert new request
+        const { error: insertError } = await supabase.from('vendor_requests').insert(requestPayload);
+        error = insertError;
+      }
       
       if (error) {
         throw error;
@@ -306,7 +320,7 @@ export function VendorReviewSubmit() {
                 <Button 
                   type="button" 
                   variant="outline"
-                  onClick={() => navigate(`/vendor/business-address?email=${encodeURIComponent(email || '')}`)}
+                  onClick={() => navigate(`/vendor/business-info?email=${encodeURIComponent(email || '')}`)}
                   disabled={isLoading}
                   className="w-full h-11 font-semibold rounded-md border-gray-300 text-gray-700 hover:bg-gray-50"
                 >

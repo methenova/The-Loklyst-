@@ -47,7 +47,8 @@ export default function Layout() {
   const navigate = useNavigate()
   
   const isVendor = location.pathname.startsWith('/vendor')
-  const basePath = isVendor ? '/vendor' : '/admin'
+  const isService = location.pathname.startsWith('/service')
+  const basePath = isVendor ? '/vendor' : isService ? '/service' : '/admin'
   
   const adminNavItems = [
     { name: "Dashboard", href: "/admin", icon: LayoutDashboard, hasSubmenu: true },
@@ -69,7 +70,21 @@ export default function Layout() {
     { name: "Support", href: "/vendor/support", icon: LifeBuoy, hasSubmenu: false },
   ]
 
-  const navItems = isVendor ? vendorNavItems : adminNavItems
+  const serviceNavItems = [
+    { name: "Dashboard", href: "/service", icon: LayoutDashboard, hasSubmenu: true },
+    { name: "Business", href: "/service/business", icon: Briefcase, hasSubmenu: true },
+    { name: "Services", href: "/service/services", icon: Package, hasSubmenu: true },
+    { name: "Requests", href: "/service/requests", icon: ShoppingCart, hasSubmenu: true },
+    { name: "Customers", href: "/service/customers", icon: Users, hasSubmenu: true },
+    { name: "Marketing", href: "/service/marketing", icon: Megaphone, hasSubmenu: true },
+    { name: "Finance", href: "/service/finance", icon: DollarSign, hasSubmenu: true },
+    { name: "Employees", href: "/service/employees", icon: UserCheck, hasSubmenu: true },
+    { name: "Reports", href: "/service/reports", icon: FileText, hasSubmenu: true },
+    { name: "Settings", href: "/service/settings", icon: Settings, hasSubmenu: false },
+    { name: "Support", href: "/service/support", icon: LifeBuoy, hasSubmenu: false },
+  ]
+
+  const navItems = isVendor ? vendorNavItems : isService ? serviceNavItems : adminNavItems
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
